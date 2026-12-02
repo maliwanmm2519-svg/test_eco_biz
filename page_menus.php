@@ -1,40 +1,40 @@
 <?php
+// ป้องกันคนอื่นที่ไม่ใช่ admin แอบเข้าหน้านี้
 if ($role !== 'admin') { 
     echo "<div class='card'><h3 style='color:#d32f2f;'>ไม่มีสิทธิ์เข้าถึงหน้านี้</h3></div>"; 
     return; 
 }
 
-// ฟังก์ชันสแกนหาไฟล์ page_*.php ทั้งหมด และอ่านคอมเมนต์บรรทัดแรก (// TITLE: ชื่อเมนู)
+// 1. สแกนหาไฟล์ page_*.php ทั้งหมดในโฟลเดอร์ และดูดชื่อเมนูหลังคำว่า // TITLE:
 $scanned_pages = [];
 foreach (glob("page_*.php") as $file) {
     $key = str_replace(['page_', '.php'], '', $file);
     if ($key === 'menus') continue; // ข้ามหน้าจัดการเมนูตัวเอง
 
-    // อ่านเนื้อหาไฟล์เพื่อดึงข้อความหลัง // TITLE:
     $content = file_get_contents($file);
     if (preg_match('/\/\/\s*TITLE:\s*(.+)/', $content, $matches)) {
         $title = trim(str_replace('?>', '', $matches[1]));
     } else {
-        $title = $file; // ถ้าไม่ได้ใส่ // TITLE: ให้ใช้ชื่อไฟล์แทน
+        $title = $file;
     }
     $scanned_pages[$key] = $title;
 }
 
-// 1. เพิ่มเมนูใหม่ลงฐานข้อมูล
+// 2. เพิ่มเมนูใหม่ลงฐานข้อมูล (ตรงกับโครงสร้างตาราง menus ล่าสุด 100%)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_menu'])) {
     $target_url = $_POST['target_url'] ?? '';
     $allow_role = $_POST['allow_role'] ?? 'all';
     $menu_name  = $scanned_pages[$target_url] ?? '';
 
     if ($menu_name !== '' && $target_url !== '') {
-        $stmt = $pdo->prepare("INSERT INTO menus (menu_name, menu_type, target_url, allow_role, created_by) VALUES (?, 'internal', ?, ?, ?)");
+        $stmt = $pdo->prepare("INSERT INTO menus (menu_name, target_url, allow_role, created_by) VALUES (?, ?, ?, ?)");
         $stmt->execute([$menu_name, $target_url, $allow_role, $user_id]);
         echo "<script>location.href='index.php?page=menus';</script>"; 
         exit();
     }
 }
 
-// 2. ลบเมนูออกจากฐานข้อมูล
+// 3. ลบเมนูออกจากฐานข้อมูล
 if (isset($_GET['del'])) {
     $stmt = $pdo->prepare("DELETE FROM menus WHERE id = ?");
     $stmt->execute([(int)$_GET['del']]);
@@ -42,6 +42,7 @@ if (isset($_GET['del'])) {
     exit();
 }
 
+// ดึงเมนูทั้งหมดที่เปิดใช้งานอยู่มาแสดงในตาราง
 $all_menus = $pdo->query("SELECT * FROM menus ORDER BY id ASC")->fetchAll();
 ?>
 
