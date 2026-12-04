@@ -1,96 +1,104 @@
-<?php // TITLE: ภาพรวมระบบ (Dashboard) ?>
+<?php // TITLE: ภาพรวมแต้มสะสมของฉัน ?>
 <?php
-// 1. ดึงข้อมูลสรุปยอดตามสิทธิ์ของผู้ใช้งาน (เฉพาะรายการที่ status = 'approved')
-if ($role === 'user') {
-    $stmt = $pdo->prepare("SELECT COUNT(*) AS total_count, COALESCE(SUM(eco_total), 0) AS sum_eco, COALESCE(SUM(biz_total), 0) AS sum_biz FROM records WHERE user_id = ? AND status = 'approved'");
-    $stmt->execute([$user_id]);
-    $summary = $stmt->fetch();
-} else {
-    $summary = $pdo->query("SELECT COUNT(*) AS total_count, COALESCE(SUM(eco_total), 0) AS sum_eco, COALESCE(SUM(biz_total), 0) AS sum_biz FROM records WHERE status = 'approved'")->fetch();
-}
+// 1. ดึงสถิติรวมเฉพาะของลูกค้าที่ล็อกอินอยู่ (น้ำหนักรวม, แต้มที่เคยได้รับทั้งหมด, จำนวนครั้งที่นำมาส่ง)
+$stmt = $pdo->prepare("SELECT 
+                        COALESCE(SUM(weight_kg), 0) AS total_kg, 
+                        COALESCE(SUM(total_points), 0) AS earned_points,
+                        COUNT(id) AS total_times 
+                       FROM records 
+                       WHERE user_id = ?");
+$stmt->execute([$user_id]);
+$my_stat = $stmt->fetch();
 
-// คำนวณกำไรสุทธิเชิงธุรกิจ (สมมติส่วนต่างกำไร 35% จากมูลค่าหมุนเวียนทั้งหมด)
-$net_profit = $summary['sum_biz'] * 0.35;
+// 2. ดึงอันดับลูกค้าสายรักษ์โลกสูงสุด 5 อันดับแรก (เรียงตามแต้มสะสมคงเหลือมากสุด)
+$top_users = $pdo->query("SELECT fullname, points FROM users WHERE role = 'user' AND status = 'active' ORDER BY points DESC LIMIT 5")->fetchAll();
 
-// 2. ดึงข้อมูลแยกตามประเภทขยะ/กิจกรรม เพื่อนำมาสร้างกราฟแท่ง Pure CSS
-if ($role === 'user') {
-    $stmt_chart = $pdo->prepare("SELECT i.title, COALESCE(SUM(r.biz_total), 0) AS val FROM items i LEFT JOIN records r ON i.id = r.item_id AND r.status = 'approved' AND r.user_id = ? GROUP BY i.id ORDER BY val DESC");
-    $stmt_chart->execute([$user_id]);
-} else {
-    $stmt_chart = $pdo->query("SELECT i.title, COALESCE(SUM(r.biz_total), 0) AS val FROM items i LEFT JOIN records r ON i.id = r.item_id AND r.status = 'approved' GROUP BY i.id ORDER BY val DESC");
-}
-$chart_data = $stmt_chart->fetchAll();
-
-// หาค่าสูงสุดเพื่อใช้คำนวณความยาวแท่งกราฟเป็นเปอร์เซ็นต์ (0-100%)
-$max_val = 0;
-foreach ($chart_data as $c) {
-    if ($c['val'] > $max_val) $max_val = $c['val'];
-}
+// 3. ดึงประวัติการนำขยะมาส่งล่าสุด 5 รายการของฉัน (ใช้คอลัมน์ item_name)
+$stmt_rec = $pdo->prepare("SELECT r.*, i.item_name 
+                           FROM records r 
+                           JOIN items i ON r.item_id = i.id 
+                           WHERE r.user_id = ? 
+                           ORDER BY r.id DESC LIMIT 5");
+$stmt_rec->execute([$user_id]);
+$my_recent = $stmt_rec->fetchAll();
 ?>
 
 <div class="card">
-    <!-- ส่วนหัวรายงาน -->
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid #eee; padding-bottom:15px;">
-        <div>
-            <h3 style="color:#2e7d32;">
-                <?= ($role === 'user') ? 'สรุปผลงานรักษ์โลกและแต้มสะสมส่วนตัว' : 'Executive Dashboard สรุปภาพรวมสิ่งแวดล้อมและธุรกิจ' ?>
-            </h3>
-            <p style="font-size:13px; color:#666; margin-top:4px;">ข้อมูลอัปเดตล่าสุด ณ วันที่ <?= date('d/m/Y H:i') ?> น.</p>
+    <h3 style="color:#2e7d32; margin-bottom:5px;">ยินดีต้อนรับคุณ <?= htmlspecialchars($fullname) ?></h3>
+    <p style="font-size:13px; color:#666; margin-bottom:20px;">สรุปข้อมูลแต้มสะสมและสถิติการคัดแยกขยะรีไซเคิลของคุณ</p>
+
+    <!-- กล่องสรุปตัวเลข 4 ช่อง -->
+    <div style="display:flex; gap:15px; margin-bottom:25px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:180px; background:#e8f5e9; padding:18px; border-radius:6px; border-left:5px solid #2e7d32;">
+            <div style="font-size:12px; color:#555; font-weight:bold;">แต้มสะสมคงเหลือ (ใช้แลกของได้)</div>
+            <div style="font-size:26px; font-weight:bold; color:#2e7d32; margin-top:5px;"><?= number_format($points, 2) ?> แต้ม</div>
         </div>
-        <button onclick="window.print()" class="no-print" style="background:#2e7d32; color:#fff; border:none; padding:9px 16px; border-radius:4px; cursor:pointer; font-weight:bold;">พิมพ์รายงาน A4</button>
+        <div style="flex:1; min-width:180px; background:#e3f2fd; padding:18px; border-radius:6px; border-left:5px solid #1565c0;">
+            <div style="font-size:12px; color:#555; font-weight:bold;">น้ำหนักขยะที่ส่งสะสม</div>
+            <div style="font-size:26px; font-weight:bold; color:#1565c0; margin-top:5px;"><?= number_format($my_stat['total_kg'], 2) ?> กก.</div>
+        </div>
+        <div style="flex:1; min-width:180px; background:#fff3e0; padding:18px; border-radius:6px; border-left:5px solid #ef6c00;">
+            <div style="font-size:12px; color:#555; font-weight:bold;">แต้มที่เคยได้รับทั้งหมด</div>
+            <div style="font-size:26px; font-weight:bold; color:#e65100; margin-top:5px;"><?= number_format($my_stat['earned_points'], 2) ?> แต้ม</div>
+        </div>
+        <div style="flex:1; min-width:180px; background:#f3e5f5; padding:18px; border-radius:6px; border-left:5px solid #7b1fa2;">
+            <div style="font-size:12px; color:#555; font-weight:bold;">จำนวนครั้งที่มาส่งขยะ</div>
+            <div style="font-size:26px; font-weight:bold; color:#6a1b9a; margin-top:5px;"><?= number_format($my_stat['total_times']) ?> ครั้ง</div>
+        </div>
     </div>
 
-    <!-- กล่องแสดงตัวเลขสรุป 3 ช่อง (KPI Cards) -->
-    <div style="display:flex; gap:15px; margin-bottom:25px;">
-        
-        <div style="flex:1; background:#e8f5e9; padding:20px; border-radius:6px; border-left:5px solid #2e7d32;">
-            <div style="font-size:13px; color:#555; font-weight:bold;">ลดมลภาวะ / ปริมาณสะสมรวม</div>
-            <div style="font-size:26px; font-weight:bold; color:#2e7d32; margin:8px 0;"><?= number_format($summary['sum_eco'], 2) ?></div>
-            <div style="font-size:12px; color:#666;">หน่วยลดผลกระทบสิ่งแวดล้อม</div>
+    <!-- แบ่ง 2 คอลัมน์: ซ้าย=ประวัติล่าสุด / ขวา=อันดับ Top 5 -->
+    <div style="display:flex; gap:20px; flex-wrap:wrap;">
+        <!-- คอลัมน์ซ้าย: ประวัติล่าสุดของฉัน -->
+        <div style="flex:1.5; min-width:300px;">
+            <h4 style="color:#333; margin-bottom:10px; font-size:15px;">♻️ ประวัติการนำขยะมาส่งล่าสุด 5 รายการ</h4>
+            <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                <thead>
+                    <tr style="background:#e8f5e9; color:#2e7d32; text-align:left;">
+                        <th style="padding:9px; border:1px solid #ddd;">วันที่</th>
+                        <th style="padding:9px; border:1px solid #ddd;">ประเภทขยะ</th>
+                        <th style="padding:9px; border:1px solid #ddd; text-align:right;">น้ำหนัก</th>
+                        <th style="padding:9px; border:1px solid #ddd; text-align:right;">แต้มที่ได้รับ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (count($my_recent) === 0): ?>
+                        <tr><td colspan="4" style="padding:15px; text-align:center; color:#888; border:1px solid #ddd;">ยังไม่มีประวัติการส่งขยะ</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($my_recent as $mr): ?>
+                        <tr>
+                            <td style="padding:9px; border:1px solid #ddd; color:#666;"><?= date('d/m/Y', strtotime($mr['created_at'])) ?></td>
+                            <td style="padding:9px; border:1px solid #ddd; font-weight:bold;"><?= htmlspecialchars($mr['item_name']) ?></td>
+                            <td style="padding:9px; border:1px solid #ddd; text-align:right;"><?= number_format($mr['weight_kg'], 2) ?> กก.</td>
+                            <td style="padding:9px; border:1px solid #ddd; text-align:right; font-weight:bold; color:#2e7d32;">+<?= number_format($mr['total_points'], 2) ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
         </div>
 
-        <div style="flex:1; background:#e3f2fd; padding:20px; border-radius:6px; border-left:5px solid #1565c0;">
-            <div style="font-size:13px; color:#555; font-weight:bold;">
-                <?= ($role === 'user') ? 'แต้มสะสมที่ได้รับทั้งหมด' : 'มูลค่าหมุนเวียนทางธุรกิจรวม' ?>
-            </div>
-            <div style="font-size:26px; font-weight:bold; color:#1565c0; margin:8px 0;"><?= number_format($summary['sum_biz'], 2) ?></div>
-            <div style="font-size:12px; color:#666;"><?= ($role === 'user') ? 'แต้มสะสม (Points)' : 'บาท / แต้มหมุนเวียน' ?></div>
+        <!-- คอลัมน์ขวา: อันดับสายรักษ์โลก Top 5 -->
+        <div style="flex:1; min-width:250px;">
+            <h4 style="color:#333; margin-bottom:10px; font-size:15px;">🏆 อันดับสมาชิกสายรักษ์โลก (Top 5)</h4>
+            <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                <thead>
+                    <tr style="background:#fff3e0; color:#e65100; text-align:left;">
+                        <th style="padding:9px; border:1px solid #ddd; text-align:center; width:60px;">อันดับ</th>
+                        <th style="padding:9px; border:1px solid #ddd;">ชื่อสมาชิก</th>
+                        <th style="padding:9px; border:1px solid #ddd; text-align:right;">แต้มสะสม</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($top_users as $idx => $tu): ?>
+                    <tr>
+                        <td style="padding:9px; border:1px solid #ddd; text-align:center; font-weight:bold;">#<?= $idx + 1 ?></td>
+                        <td style="padding:9px; border:1px solid #ddd;"><?= htmlspecialchars($tu['fullname']) ?></td>
+                        <td style="padding:9px; border:1px solid #ddd; text-align:right; font-weight:bold; color:#2e7d32;"><?= number_format($tu['points'], 2) ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
-
-        <div style="flex:1; background:#fff8e1; padding:20px; border-radius:6px; border-left:5px solid #f57f17;">
-            <div style="font-size:13px; color:#555; font-weight:bold;">
-                <?= ($role === 'user') ? 'จำนวนรายการที่อนุมัติแล้ว' : 'ประมาณการกำไรสุทธิ (Net Profit)' ?>
-            </div>
-            <div style="font-size:26px; font-weight:bold; color:#e65100; margin:8px 0;">
-                <?= ($role === 'user') ? number_format($summary['total_count']) : number_format($net_profit, 2) ?>
-            </div>
-            <div style="font-size:12px; color:#666;"><?= ($role === 'user') ? 'รายการที่สำเร็จ' : 'คำนวณส่วนต่างธุรกิจ 35%' ?></div>
-        </div>
-
-    </div>
-
-    <!-- กราฟแท่งเปรียบเทียบด้วย CSS ล้วน (Offline 100%) -->
-    <div style="background:#fafafa; padding:20px; border:1px solid #e0e0e0; border-radius:6px;">
-        <h4 style="color:#333; margin-bottom:15px;">กราฟเปรียบเทียบมูลค่าธุรกิจแยกตามประเภท (Pure CSS Chart)</h4>
-        
-        <?php if (count($chart_data) === 0): ?>
-            <p style="color:#888; font-size:13px;">ยังไม่มีข้อมูลรายการในระบบ</p>
-        <?php else: ?>
-            <?php foreach ($chart_data as $row): ?>
-                <?php 
-                    $percent = ($max_val > 0) ? round(($row['val'] / $max_val) * 100) : 0;
-                    $bar_width = ($percent > 0) ? $percent : 2;
-                ?>
-                <div style="margin-bottom:12px;">
-                    <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px;">
-                        <strong><?= htmlspecialchars($row['title']) ?></strong>
-                        <span style="color:#2e7d32; font-weight:bold;"><?= number_format($row['val'], 2) ?> แต้ม/บาท</span>
-                    </div>
-                    <div style="width:100%; background:#e0e0e0; height:18px; border-radius:4px; overflow:hidden;">
-                        <div style="width:<?= $bar_width ?>%; background:#2e7d32; height:100%; transition:0.3s;"></div>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
     </div>
 </div>
