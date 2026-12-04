@@ -147,7 +147,8 @@ $promos = $stmt->fetchAll();
                                         <?= htmlspecialchars($pm['promo_name']) ?>
                                     </div>
                                     <div style="font-size: 13px; color: #666; margin-bottom: 10px;">
-                                        <?= htmlspecialchars($pm['detail'] ?: 'สะสมแต้มครบตามเกณฑ์เพื่อแลกรับของรางวัล') ?>
+                                        <?= htmlspecialchars($pm['promo_detail'] ?: 'สะสมแต้มครบตามเกณฑ์เพื่อแลกรับของรางวัล') ?>
+
                                     </div>
                                     <div style="background: #fff8e1; padding: 8px 10px; border-radius: 4px; font-size: 13px; margin-bottom: 10px;">
                                         🎁 ของรางวัล: <strong style="color: #e65100;"><?= htmlspecialchars($pm['reward_item']) ?></strong>

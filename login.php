@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<link rel="stylesheet" href="css/bootstrap.min.css.map">
+	<link rel="stylesheet" href="css/bootstrap.min.css">
 	<title>Login</title>
     <style>
         * {
@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .box{
             background: #fff;
             color: #035438;
-            width: 380px;
+            width: 400px;
             padding: 30px;
             border-radius: 12px; 
             box-shadow: 0 2px 10px rgba(64, 231, 186, 0.69);
@@ -71,28 +71,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             margin-bottom: 5px;
         }
         p.sub{
-            font-size: 35px;
+            font-size: 30px;
+            text-shadow: 0 1px 5px rgb(202, 230, 219);
+            font-weight: bold;
             margin-bottom: 20px;
-            color: #4b4b4b;
+            color: #025134;
             text-align: center;
         }
-        label { 
-			display: block; 
-			font-size: 13px; 
-			font-weight: bold; 
-			margin-bottom: 5px; 
-			color: #333; }
-        input { 
-			width: 100%; 
-			padding: 10px; 
-			border: 1px solid #ccc; 
-			border-radius: 4px; 
-			margin-bottom: 15px; 
-			font-size: 14px; }
-        button { width: 100%; background: #2e7d32; color: #fff; border: none; padding: 11px; border-radius: 4px; font-size: 15px; font-weight: bold; cursor: pointer; }
-        .err { background: #ffebee; color: #c62828; padding: 10px; border-radius: 4px; font-size: 13px; margin-bottom: 15px; }
-        .links { text-align: center; margin-top: 15px; font-size: 13px; line-height: 1.8; }
-        .links a { color: #2e7d32; text-decoration: none; font-weight: bold; }
+        input{
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin-bottom: 25px;
+        }
     </style>
 </head>
 <body>
@@ -106,11 +98,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 				<label></label>
 				<input type="text" name="username" placeholder="Username" required>
 				
-				<button type="submit">เข้าสู่ระบบ</button>
+                <div class="mb-3 row">
+				    <label for="submit" class="col-sm-2 col-form-label"></label>
+                       <div class="col-sm-5"></div>
+                            <input type="submit" name="login" class="btn btn-solid theme-primary" value="เข้าสู่ระบบ">
+                       </div>
+              
 		</form>
+        <center>
 		<div class="links">
-			<a href="register.php">สมัครสมาชิกใหม่</a> | <a href="forgot.php">ลืมรหัสผ่าน?</a><br>
-		<a href="homepage.php" style="color: #026c4b; font-weight: normal;">← กลับหน้าหลัก</a>
+			<a href="register.php">สมัครสมาชิกใหม่</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="forgot.php">ลืมรหัสผ่าน?</a><br>
+            <div class="mb-4">
+				    <label for="submit" class="col-2 col-form-label"></label>
+                <div class="col-5"></div>
+                    <a href="homepage.php" style="color: #02553b;">กลับหน้าหลัก</a>
+                </div>
+            </div>
+        </center>
 	</div>
 </div>
 </body>
